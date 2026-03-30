@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgis/postgis:15-3.4
+    environment:
+      - POSTGRES_USER=edc
+      - POSTGRES_PASSWORD=edcpassword
+      - POSTGRES_DB=spatial_data
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  postgrest:
+    image: postgrest/postgrest:latest
+    environment:
+      - PGRST_DB_URI=postgres://edc:edcpassword@postgres:5432/spatial_data
+      - PGRST_DB_SCHEMA=public
+      - PGRST_DB_ANON_ROLE=edc
+    ports:
+      - "3001:3000"
+    depends_on:
+      - postgres
+
+  provider-connector:
+    build:
+      context: .
+      dockerfile: launchers/connector/Dockerfile
+    environment:
+      # Core Identity
+      - EDC_PARTICIPANT_ID=provider
+      - EDC_API_AUTH_KEY=password
+      
+
+      # Port & Path Definitions
+      - WEB_HTTP_PORT=19191
+      - WEB_HTTP_PATH=/api
+      - WEB_HTTP_CONTROL_PORT=19192
+      - WEB_HTTP_CONTROL_PATH=/control
+      - WEB_HTTP_MANAGEMENT_PORT=19193
+      - WEB_HTTP_MANAGEMENT_PATH=/management
+      - WEB_HTTP_PROTOCOL_PORT=19194
+      - WEB_HTTP_PROTOCOL_PATH=/protocol
+      - WEB_HTTP_VERSION_PORT=19195
+      - WEB_HTTP_VERSION_PATH=/version
+      - WEB_HTTP_PUBLIC_PORT=19291
+      - WEB_HTTP_PUBLIC_PATH=/public
+
+      # Networking (Using Docker service names, NOT localhost)
+      - EDC_DSP_CALLBACK_ADDRESS=http://provider-connector:19194/protocol
+      - EDC_DATAPLANE_PROXY_PUBLIC_ENDPOINT=http://provider-connector:19291/public
+
+      - EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS=private-key
+      - EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS=public-key
+    ports:
+      - "19193:19193" # Expose Provider Management API to your host
+      - "19194:19194" # Provider Protocol API
+      - "19291:19291" # Provider Public API (where data comes out)
+    depends_on:
+      - postgres
+
+  consumer-connector:
+    build:
+      context: .
+      dockerfile: launchers/connector/Dockerfile
+    environment:
+      # Core Identity
+      - EDC_PARTICIPANT_ID=consumer
+      - EDC_API_AUTH_KEY=password
+      
+      # Mock IAM Attributes
+      - EDC_MOCK_REGION=DE
+
+      # Port & Path Definitions
+      - WEB_HTTP_PORT=29191
+      - WEB_HTTP_PATH=/api
+      - WEB_HTTP_CONTROL_PORT=29192
+      - WEB_HTTP_CONTROL_PATH=/control
+      - WEB_HTTP_MANAGEMENT_PORT=29193
+      - WEB_HTTP_MANAGEMENT_PATH=/management
+      - WEB_HTTP_PROTOCOL_PORT=29194
+      - WEB_HTTP_PROTOCOL_PATH=/protocol
+      - WEB_HTTP_VERSION_PORT=29195
+      - WEB_HTTP_VERSION_PATH=/version
+      - WEB_HTTP_PUBLIC_PORT=29291
+      - WEB_HTTP_PUBLIC_PATH=/public
+
+      # Networking (Using Docker service names, NOT localhost)
+      - EDC_DSP_CALLBACK_ADDRESS=http://consumer-connector:29194/protocol
+      - EDC_DATAPLANE_PROXY_PUBLIC_ENDPOINT=http://consumer-connector:29291/public
+
+      - EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS=private-key
+      - EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS=public-key
+    ports:
+      - "29193:29193" # Expose Consumer Management API to your host
+      - "29194:29194" # Consumer Protocol API

@@ -1,0 +1,3 @@
+org.eclipse.edc.SeedVaultExtension
+org.eclipse.edc.PolicyExtension
+org.eclipse.edc.CustomProxyDataPlaneExtension
