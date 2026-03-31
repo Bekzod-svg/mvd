@@ -14,12 +14,12 @@ COPY launchers /build/launchers
 RUN gradle :launchers:connector:shadowJar --no-daemon
 
 # Runtime stage
-FROM openjdk:17-slim
+FROM eclipse-temurin:17-jre
 
 # Install curl for the healthcheck
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+  && apt-get install -y --no-install-recommends curl \
+  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

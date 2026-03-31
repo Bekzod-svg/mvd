@@ -3,10 +3,11 @@
 This repository contains the deployment configuration for the EDC Consumer node, designed to negotiate and pull spatial data from the remote Provider over the Dataspace Protocol.
 
 ## 1. Docker Deployment (`docker-compose.yml`)
+
 **CRITICAL:** Replace `<YOUR_CONSUMER_AZURE_PUBLIC_IP>` with your VM's Public IP so the Provider's state machine can reply to your negotiation requests.
 
 ```yaml
-version: '3.8'
+version: "3.8"
 
 services:
   consumer-connector:
@@ -27,11 +28,11 @@ services:
       - WEB_HTTP_VERSION_PATH=/version
       - WEB_HTTP_PUBLIC_PORT=29291
       - WEB_HTTP_PUBLIC_PATH=/public
-      
+
       # Network Routing (Replace with Public IP)
       - EDC_DSP_CALLBACK_ADDRESS=http://<YOUR_CONSUMER_AZURE_PUBLIC_IP>:29194/protocol
       - EDC_DATAPLANE_PROXY_PUBLIC_ENDPOINT=http://<YOUR_CONSUMER_AZURE_PUBLIC_IP>:29291/public
-      
+
       - EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS=private-key
       - EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS=public-key
     ports:
@@ -40,6 +41,7 @@ services:
 ```
 
 ## 2. Data Pull Script (`consumer-pull.sh`)
+
 This script triggers the DSP state machines. **CRITICAL:** Update `PROVIDER_IP` with the other company's Azure VM IP address.
 
 ```bash
@@ -54,18 +56,28 @@ PROVIDER_IP="<PROVIDER_AZURE_PUBLIC_IP>"
 PROVIDER_PROTOCOL_URL="http://${PROVIDER_IP}:19194/protocol"
 PROXY_URL="http://${PROVIDER_IP}:19291/public"
 
+echo "0. Fetching Dataset from Catalog..."
+DATASET_RES=$(curl -s -X POST "$CONSUMER_API/catalog/dataset/request" -H "X-Api-Key: $API_KEY" -H "Content-Type: application/json" -d '{
+    "@context": { "@vocab": "https://w3id.org/edc/v0.0.1/ns/" },
+    "@type": "DatasetRequest",
+    "@id": "cadastral-asset-01",
+    "counterPartyAddress": "'$PROVIDER_PROTOCOL_URL'",
+    "protocol": "dataspace-protocol-http"
+}')
+OFFER_ID=$(echo $DATASET_RES | jq -r '."odrl:hasPolicy"."@id"')
+
 echo "1. Negotiating..."
 NEGOTIATION_RES=$(curl -s -X POST "$CONSUMER_API/contractnegotiations" -H "X-Api-Key: $API_KEY" -H "Content-Type: application/json" -d '{
     "@context": { "@vocab": "[https://w3id.org/edc/v0.0.1/ns/](https://w3id.org/edc/v0.0.1/ns/)" },
     "@type": "ContractRequest",
     "counterPartyAddress": "'$PROVIDER_PROTOCOL_URL'",
     "protocol": "dataspace-protocol-http",
-    "policy": { "@context": "[http://www.w3.org/ns/odrl.jsonld](http://www.w3.org/ns/odrl.jsonld)", "@id": "no-constraint-policy", "@type": "Offer", "target": "cadastral-asset-01" }
+    "policy": { "@context": "[http://www.w3.org/ns/odrl.jsonld](http://www.w3.org/ns/odrl.jsonld)", "@id": "'$OFFER_ID'", "@type": "Offer", "assigner": "provider", "target": "cadastral-asset-01" }
 }')
 NEGOTIATION_ID=$(echo $NEGOTIATION_RES | jq -r '."@id"')
 
 STATE=""
-while [ "$STATE" != "FINALIZED" ]; do 
+while [ "$STATE" != "FINALIZED" ]; do
     sleep 2
     STATE_RES=$(curl -s -X GET "$CONSUMER_API/contractnegotiations/$NEGOTIATION_ID" -H "X-Api-Key: $API_KEY")
     STATE=$(echo $STATE_RES | jq -r '.state')
@@ -85,7 +97,7 @@ TRANSFER_RES=$(curl -s -X POST "$CONSUMER_API/transferprocesses" -H "X-Api-Key: 
 TRANSFER_ID=$(echo $TRANSFER_RES | jq -r '."@id"')
 
 T_STATE=""
-while [ "$T_STATE" != "STARTED" ]; do 
+while [ "$T_STATE" != "STARTED" ]; do
     sleep 2
     T_STATE_RES=$(curl -s -X GET "$CONSUMER_API/transferprocesses/$TRANSFER_ID" -H "X-Api-Key: $API_KEY")
     T_STATE=$(echo $T_STATE_RES | jq -r '.state')
@@ -100,6 +112,7 @@ curl -s -X GET "$PROXY_URL" -H "Authorization: $TOKEN" | jq .
 ```
 
 ## Execution
+
 ```bash
 sudo docker-compose up -d
 chmod +x consumer-pull.sh
