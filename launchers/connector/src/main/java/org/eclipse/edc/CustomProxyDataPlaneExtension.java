@@ -26,6 +26,7 @@ import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.web.spi.WebService;
 import org.eclipse.edc.web.spi.configuration.PortMapping;
 import org.eclipse.edc.web.spi.configuration.PortMappingRegistry;
+import org.eclipse.edc.spi.monitor.Monitor;
 
 public class CustomProxyDataPlaneExtension implements ServiceExtension {
 
@@ -46,6 +47,8 @@ public class CustomProxyDataPlaneExtension implements ServiceExtension {
     private WebService webService;
     @Inject
     private DataPlaneAuthorizationService authorizationService;
+    @Inject
+    private Monitor monitor;
 
     @Override
     public void initialize(ServiceExtensionContext context) {
@@ -53,7 +56,7 @@ public class CustomProxyDataPlaneExtension implements ServiceExtension {
 
         generatorService.addGeneratorFunction("HttpData", dataAddress -> Endpoint.url(proxyPublicEndpoint));
 
-        webService.registerResource("public", new ProxyController(authorizationService));
+        webService.registerResource("public", new ProxyController(authorizationService, monitor));
     }
 
     @Settings

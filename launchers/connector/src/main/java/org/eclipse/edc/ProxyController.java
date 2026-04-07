@@ -22,6 +22,7 @@ import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.edc.connector.dataplane.spi.iam.DataPlaneAuthorizationService;
+import org.eclipse.edc.spi.monitor.Monitor;
 
 import java.io.IOException;
 import java.net.URI;
@@ -44,51 +45,70 @@ import static org.eclipse.edc.spi.constants.CoreConstants.EDC_NAMESPACE;
 public class ProxyController {
 
     private final DataPlaneAuthorizationService authorizationService;
-
-    public ProxyController(DataPlaneAuthorizationService authorizationService) {
-        this.authorizationService = authorizationService;
-    }
-
+    private final Monitor monitor;
     private final HttpClient httpClient = HttpClient.newHttpClient();
+
+    public ProxyController(DataPlaneAuthorizationService authorizationService, Monitor monitor) {
+        this.authorizationService = authorizationService;
+        this.monitor = monitor;
+    }
 
     @GET
     public Response proxyGet(@Context ContainerRequestContext requestContext) {
         var token = requestContext.getHeaderString(AUTHORIZATION);
         if (token == null) {
+            monitor.warning("Proxy failed: Missing Authorization header");
             return Response.status(UNAUTHORIZED).build();
         }
 
         var authorization = authorizationService.authorize(token, emptyMap());
         if (authorization.failed()) {
+            monitor.warning("Proxy failed: Token authorization rejected - " + authorization.getFailureDetail());
             return Response.status(FORBIDDEN).build();
         }
 
         var sourceDataAddress = authorization.getContent();
-
-        try {
         var baseUrl = sourceDataAddress.getStringProperty(EDC_NAMESPACE + "baseUrl");
+        
+        // 1. Extract path and query parameters
         var path = requestContext.getUriInfo().getPath();
+        var query = requestContext.getUriInfo().getRequestUri().getRawQuery();
+
+        // 2. Build the target URL safely
+        var targetUrl = baseUrl;
         
         // Prevent trailing slashes when the path is empty
-        var targetUrl = baseUrl;
         if (path != null && !path.isEmpty() && !path.equals("/")) {
             targetUrl += "/" + path;
         }
+
+        // 3. Append query parameters
+        if (query != null && !query.isEmpty()) {
+            targetUrl += "?" + query;
+        }
+
+        monitor.info(" Proxying request to backend target URL: " + targetUrl);
+
+        try {
             var request = HttpRequest.newBuilder()
                     .uri(URI.create(targetUrl))
                     .method(requestContext.getMethod(), HttpRequest.BodyPublishers.ofInputStream(requestContext::getEntityStream))
                     .build();
 
             var response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            
+            monitor.info("✅ Received response from backend: HTTP " + response.statusCode());
+
             return Response.status(response.statusCode())
                     .header(CONTENT_TYPE, response.headers().firstValue(CONTENT_TYPE).orElse(APPLICATION_OCTET_STREAM))
                     .entity(response.body())
                     .build();
+                    
         } catch (IOException | InterruptedException e) {
+            monitor.severe("❌ Failed to contact backend service at: " + targetUrl, e);
             return Response.status(Response.Status.BAD_GATEWAY)
                     .entity("{\"error\": \"Failed to contact backend service\"}")
                     .build();
         }
     }
-
 }
