@@ -47,6 +47,10 @@ services:
       - WEB_HTTP_PUBLIC_PORT=19291
       - WEB_HTTP_PUBLIC_PATH=/public
 
+      - EDC_WEB_REST_CORS_ENABLED=true
+      - EDC_WEB_REST_CORS_HEADERS=origin,content-type,accept,authorization,x-api-key,x-file-name
+      - EDC_WEB_REST_CORS_ORIGINS=*
+
       # Networking (Using Docker service names, NOT localhost)
       - EDC_DSP_CALLBACK_ADDRESS=http://provider-connector:19194/protocol
       - EDC_DATAPLANE_PROXY_PUBLIC_ENDPOINT=http://provider-connector:19291/public
@@ -54,6 +58,7 @@ services:
       - EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS=private-key
       - EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS=public-key
     ports:
+      - "19191:19191" # Expose Provider Default API (health check)
       - "19193:19193" # Expose Provider Management API to your host
       - "19194:19194" # Provider Protocol API
       - "19291:19291" # Provider Public API (where data comes out)
@@ -85,6 +90,10 @@ services:
       - WEB_HTTP_VERSION_PATH=/version
       - WEB_HTTP_PUBLIC_PORT=29291
       - WEB_HTTP_PUBLIC_PATH=/public
+      
+      - EDC_WEB_REST_CORS_ENABLED=true
+      - EDC_WEB_REST_CORS_HEADERS=origin,content-type,accept,authorization,x-api-key,x-file-name
+      - EDC_WEB_REST_CORS_ORIGINS=*
 
       # Networking (Using Docker service names, NOT localhost)
       - EDC_DSP_CALLBACK_ADDRESS=http://consumer-connector:29194/protocol
@@ -93,5 +102,19 @@ services:
       - EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS=private-key
       - EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS=public-key
     ports:
+      - "29191:29191" # Expose Consumer Default API (health check)
       - "29193:29193" # Expose Consumer Management API to your host
       - "29194:29194" # Consumer Protocol API
+
+  ui:
+    build:
+      context: ${MVD_UI_PATH:-../DataDashboard}
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./deployment/combined-config.json:/app/config/edc-connector-config.json
+      - ${MVD_UI_PATH:-../DataDashboard}/public/config/app-config.json:/app/config/app-config.json
+    depends_on:
+      - provider-connector
+      - consumer-connector
