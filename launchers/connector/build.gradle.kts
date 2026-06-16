@@ -48,7 +48,12 @@ dependencies {
     implementation(libs.edc.data.plane.core)
     implementation(libs.edc.data.plane.http)
     implementation(libs.edc.data.plane.iam)
+    
+    // The JDBC Driver
     implementation(libs.postgresql)
+    
+    // EDC SQL Stores (Control Plane)
+    runtimeOnly(libs.edc.bom.controlplane.sql)
 }
 
 application {

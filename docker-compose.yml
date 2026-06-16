@@ -32,6 +32,13 @@ services:
       - EDC_PARTICIPANT_ID=provider
       - EDC_API_AUTH_KEY=password
       
+      # Configure the Default Datasource
+      - EDC_DATASOURCE_DEFAULT_URL=jdbc:postgresql://postgres:5432/spatial_data
+      - EDC_DATASOURCE_DEFAULT_USER=edc
+      - EDC_DATASOURCE_DEFAULT_PASSWORD=edcpassword
+
+      # Tell EDC to automatically create the tables for Assets, Policies, etc.
+      - EDC_SQL_SCHEMA_AUTOCREATE=true
 
       # Port & Path Definitions
       - WEB_HTTP_PORT=19191
@@ -74,6 +81,13 @@ services:
       - EDC_PARTICIPANT_ID=consumer
       - EDC_API_AUTH_KEY=password
       
+      # Configure the Default Datasource
+      - EDC_DATASOURCE_DEFAULT_URL=jdbc:postgresql://postgres:5432/spatial_data
+      - EDC_DATASOURCE_DEFAULT_USER=edc
+      - EDC_DATASOURCE_DEFAULT_PASSWORD=edcpassword
+
+      # Tell EDC to automatically create the tables for Assets, Policies, etc.
+      - EDC_SQL_SCHEMA_AUTOCREATE=true
       # Mock IAM Attributes
       - EDC_MOCK_REGION=DE
 
