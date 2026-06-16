@@ -10,7 +10,8 @@ CONSUMER_API="http://localhost:29193/management/v3"
 PROXY_URL="http://localhost:19291/public"
 API_KEY="password"
 ASSET_ID="cadastral-asset-01"
-POLICY_ID="no-constraint-policy"
+ACCESS_POLICY_ID="cadastral-access-policy"
+CONTRACT_POLICY_ID="cadastral-contract-policy"
 CONTRACT_DEF_ID="cadastral-contract-def"
 
 echo "🚀 Starting automated EDC setup for Cadastral Geodata..."
@@ -36,7 +37,7 @@ curl -s -X POST "$PROVIDER_API/assets" \
   }' > /dev/null
 echo "✓ Asset created."
 
-echo "📜 2. Creating Access & Contract Policy on Provider..."
+echo "📜 2a. Creating Access Policy (Permission: use) on Provider..."
 curl -s -X POST "$PROVIDER_API/policydefinitions" \
   -H "X-Api-Key: $API_KEY" \
   -H "Content-Type: application/json" \
@@ -45,14 +46,58 @@ curl -s -X POST "$PROVIDER_API/policydefinitions" \
       "@vocab": "https://w3id.org/edc/v0.0.1/ns/",
       "odrl": "http://www.w3.org/ns/odrl/2/"
     },
-    "@id": "'$POLICY_ID'",
+    "@id": "'$ACCESS_POLICY_ID'",
     "policy": {
       "@context": "http://www.w3.org/ns/odrl.jsonld",
       "@type": "Set",
-      "permission": [], "prohibition": [], "obligation": []
+      "permission": [{ "action": "use" }],
+      "prohibition": [],
+      "obligation": []
     }
   }' > /dev/null
-echo "✓ Policy created."
+echo "✓ Access Policy created."
+
+echo "📜 2b. Creating Contract Policy (Prohibition: distribute + Duty: delete/P30D) on Provider..."
+curl -s -X POST "$PROVIDER_API/policydefinitions" \
+  -H "X-Api-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "@context": {
+      "@vocab": "https://w3id.org/edc/v0.0.1/ns/",
+      "odrl": "http://www.w3.org/ns/odrl/2/"
+    },
+    "@id": "'$CONTRACT_POLICY_ID'",
+    "policy": {
+      "@context": "http://www.w3.org/ns/odrl.jsonld",
+      "@type": "Set",
+      "permission": [],
+      "prohibition": [
+        {
+          "action": "odrl:distribute",
+          "constraint": [
+            {
+              "leftOperand": "odrl:distribute",
+              "operator": "odrl:eq",
+              "rightOperand": "true"
+            }
+          ]
+        }
+      ],
+      "obligation": [
+        {
+          "action": "odrl:delete",
+          "constraint": [
+            {
+              "leftOperand": "odrl:timeElapsed",
+              "operator": "odrl:eq",
+              "rightOperand": "P30D"
+            }
+          ]
+        }
+      ]
+    }
+  }' > /dev/null
+echo "✓ Contract Policy created  (no-redistribution clause + 30-day deletion obligation)."
 
 echo "🤝 3. Creating Contract Definition on Provider..."
 curl -s -X POST "$PROVIDER_API/contractdefinitions" \
@@ -61,11 +106,11 @@ curl -s -X POST "$PROVIDER_API/contractdefinitions" \
   -d '{
     "@context": { "@vocab": "https://w3id.org/edc/v0.0.1/ns/" },
     "@id": "'$CONTRACT_DEF_ID'",
-    "accessPolicyId": "'$POLICY_ID'",
-    "contractPolicyId": "'$POLICY_ID'",
+    "accessPolicyId": "'$ACCESS_POLICY_ID'",
+    "contractPolicyId": "'$CONTRACT_POLICY_ID'",
     "assetsSelector": []
   }' > /dev/null
-echo "✓ Contract Definition created."
+echo "✓ Contract Definition created (accessPolicy='$ACCESS_POLICY_ID', contractPolicy='$CONTRACT_POLICY_ID')."
 
 # ------------------------------------------
 # 2. CONSUMER NEGOTIATION
@@ -81,7 +126,7 @@ NEGOTIATION_RES=$(curl -s -X POST "$CONSUMER_API/contractnegotiations" \
     "protocol": "dataspace-protocol-http",
     "policy": {
       "@context": "http://www.w3.org/ns/odrl.jsonld",
-      "@id": "'$POLICY_ID'",
+      "@id": "'$CONTRACT_POLICY_ID'",
       "@type": "Offer",
       "target": "'$ASSET_ID'"
     }

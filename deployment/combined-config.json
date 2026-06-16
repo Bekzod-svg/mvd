@@ -1,0 +1,20 @@
+[
+  {
+    "connectorName": "Provider",
+    "managementUrl": "http://provider-connector:19193/management",
+    "defaultUrl": "http://provider-connector:19191/api",
+    "protocolUrl": "http://provider-connector:19194/protocol",
+    "federatedCatalogEnabled": false,
+    "federatedCatalogUrl": "",
+    "did": "did:web:ih-provider.dataspace"
+  },
+  {
+    "connectorName": "Consumer",
+    "managementUrl": "http://consumer-connector:29193/management",
+    "defaultUrl": "http://consumer-connector:29191/api",
+    "protocolUrl": "http://consumer-connector:29194/protocol",
+    "federatedCatalogEnabled": false,
+    "federatedCatalogUrl": "",
+    "did": "did:web:ih-consumer.dataspace"
+  }
+]

@@ -32,6 +32,7 @@ dependencies {
     implementation(libs.edc.configuration.filesystem)
     implementation(libs.edc.iam.mock)
     implementation(libs.edc.management.api)
+    implementation(libs.edc.api.observability)
     implementation(libs.edc.transfer.data.plane.signaling)
     implementation(libs.edc.validator.data.address.http.data)
 
@@ -47,7 +48,12 @@ dependencies {
     implementation(libs.edc.data.plane.core)
     implementation(libs.edc.data.plane.http)
     implementation(libs.edc.data.plane.iam)
+    
+    // The JDBC Driver
     implementation(libs.postgresql)
+    
+    // EDC SQL Stores (Control Plane)
+    runtimeOnly(libs.edc.bom.controlplane.sql)
 }
 
 application {
